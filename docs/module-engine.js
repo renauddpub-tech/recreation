@@ -10,7 +10,7 @@ function moduleLevel(k,extra=[],vid=""){
  return 1;
 }
 function modulePriority(k){const i=skillInfo(k),age=i.last?Math.min(30,(Date.now()-i.last)/86400000):0;return (i.cls==="weak"?100:!i.a.length?70:i.cls==="learning"?40:10)+age;}
-function variantFor(k,vid){return VARIANTS[k]?.find(v=>v.id===vid)}
+function variantFor(k,vid){return VARIANTS[k]?.find(v=>v.id===vid)||(COURSE_VARIANTS[vid]?.k===k?COURSE_VARIANTS[vid]:undefined)}
 function variantAnswers(v,sessions=data.sessions){return allAnswers(sessions).filter(x=>x.variant===v.id)}
 function variantStatus(v){let a=variantAnswers(v),r=a.slice(-5),ok=r.filter(x=>x.ok).length;return !a.length?"À découvrir":r.length>=2&&ok/r.length<.67?"À retravailler":moduleLevel(v.k,[],v.id)===3?"En transfert":"En consolidation"}
 function variantPriority(v){let a=variantAnswers(v),r=a.slice(-5),ok=r.filter(x=>x.ok).length,age=a.length?Math.min(25,(Date.now()-a.at(-1).date)/86400000):0;return (!a.length?85:r.length>=2&&ok/r.length<.67?100:r.length<3?55:moduleLevel(v.k,[],v.id)<3?40:10)+age}

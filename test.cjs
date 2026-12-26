@@ -1,8 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const el={innerHTML:'',textContent:''},storage={};
+const el={innerHTML:'',textContent:'',classList:{toggle(){}}},storage={};
 const ctx={console,Date,Math,crypto:require('crypto').webcrypto,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},document:{getElementById:()=>el},window:{addEventListener(){},scrollTo(){}},location:{hash:''},confirm:()=>true,alert(){},setInterval:()=>1,clearInterval(){},setTimeout,URL,Blob};
 vm.createContext(ctx);
-vm.runInContext(['bank.js','shorts.js','arcade-content.js','module-content.js','variants.js','audit.js','arcade.js','module-engine.js','app.js'].map(x=>fs.readFileSync('docs/'+x,'utf8')).join('\n'),ctx);
+vm.runInContext(['bank.js','shorts.js','arcade-content.js','module-content.js','variants.js','audit.js','courses.js','exam-content.js','exam-engine.js','arcade.js','module-engine.js','app.js'].map(x=>fs.readFileSync('docs/'+x,'utf8')).join('\n'),ctx);
 vm.runInContext(`
 if(BANK.length!==new Set(BANK.map(q=>q.id)).size)throw Error('duplicate question id');
 if(BANK.some(q=>!SKILLS[q.skill]||q.options.length!==4||new Set(q.options).size!==4||!q.options[q.correct]))throw Error('invalid bank');
@@ -193,7 +193,7 @@ vm.runInContext(`
   if(k==="maze"){const order=solveOps(a.puzzle,a.cards);if(!order)throw Error("unsolvable maze "+a.puzzle.prompt);a.inventory=order.map(i=>a.cards[i].id);[a.x,a.y]=MAZE_DOCK;arcMazeCheck()}
   if(k==="forge"||k==="grid"){for(let i=0;i<a.fields.length;i++)moduleInput(i,String(a.puzzle.fields[i].answer));if(k==="grid")for(const [x,y] of a.puzzle.goal)moduleCell(x,y);moduleValidate()}
  }
- for(const k of keys)for(const v of VARIANTS[k]){
+ for(const k of keys)for(const v of [...VARIANTS[k],...Object.values(COURSE_VARIANTS).filter(v=>v.k===k)]){
   if(v.ref.some(r=>!SOURCES[r])||!v.title||v.k!==k)throw Error("bad variant "+v.id);
   if(v.id.endsWith("-base"))continue;data=emptyData();
   for(let l=1;l<=3;l++){
@@ -204,7 +204,7 @@ vm.runInContext(`
    if(!a.stageResult?.passed)throw Error("variant stage "+v.id);arcExit();if(session||!validData(Store.load()))throw Error("variant save "+v.id);
   }
  }
- console.log(Object.values(VARIANTS).flat().length+" variants, all three levels and persisted evidence: OK");
+ console.log(Object.values(VARIANTS).flat().length+" programme variants and "+Object.keys(COURSE_VARIANTS).length+" course games, all three levels and persisted evidence: OK");
  for(const k of keys){
   const m=MODULES[k];
   for(let l=1;l<=3;l++){
@@ -238,4 +238,24 @@ if(!auditView().includes("Matrice des 58 modules")||!auditView().includes("Réci
 if(WRITING.filter(w=>["farg","mgeo","mproof","foral","fdid","mdid"].includes(w.skill)).length<6)throw Error("Missing open exercises");
 console.log("Audit: 58 records, "+auditCount()+" targeted additions; "+variantCount()+" total; sources, links and self-assessment: OK");
 }
+`,ctx);
+
+vm.runInContext(`
+data=emptyData();examSelected=null;
+if(COURSE_GROUPS.length!==14||Object.keys(COURSE_VARIANTS).length<40||!courseView().includes("les cours mais en moins cool"))throw Error("courses catalogue");
+if(EXAMS.length!==4||EXAMS.some(e=>examQuestions(e).reduce((n,q)=>n+q.points,0)!==20||e.minutes!==180))throw Error("exam totals");
+examCreate("fr-01","split");let a=examCurrent(),id=a.id;
+if(!a||a.status!=="running"||examPaper(a).includes("Proposition de corrigé"))throw Error("exam start");
+examAnswer("0-0","Mon premier brouillon");examMark("0-0");examSelect(1);a.since=Date.now()-22*60000;examPause();
+if(a.status!=="paused"||a.elapsed<22*60000||examPaused(a).includes("Mon premier brouillon"))throw Error("pause");
+data=Store.load();examSelected=null;examOpen(id);a=examCurrent();
+if(a.answers["0-0"]!=="Mon premier brouillon"||a.index!==1||!a.marked.includes("0-0")||a.status!=="paused")throw Error("resume storage");
+let before=examRemaining(a);examResume();if(a.status!=="running"||Math.abs(examRemaining(a)-before)>1000)throw Error("resume time");
+examAnswer("0-1","<script>alert(1)</script>");examSubmit();
+if(a.status!=="submitted"||!examCorrection(a).includes("Proposition de corrigé")||examCorrection(a).includes("<script>alert(1)</script>"))throw Error("submission / escaping");
+examScore("0-0","1.5");examScore("0-1","2");if(!examScoreLabel(a).includes("3,5")||!validData(Store.load()))throw Error("exam grading");
+examCreate("ma-01","strict");a=examCurrent();if(a.mode!=="strict"||examPaper(a).includes("Mettre en pause"))throw Error("strict mode");
+examPause();if(a.status!=="running")throw Error("strict pause");
+a.since=Date.now()-EXAM_LIMIT-1000;examPulse();if(a.status!=="submitted"||!a.auto||a.elapsed!==EXAM_LIMIT||!validData(Store.load()))throw Error("timeout");
+console.log("Courses: "+COURSE_GROUPS.length+" chapters / "+Object.keys(COURSE_VARIANTS).length+" games; exams: "+EXAMS.length+" subjects, 20-point rubrics, pause/resume, strict timeout, persistence, grading and escaping: OK");
 `,ctx);
